@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Рик и Морти: Мультивселенная Порталов (2.5D)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #090e1a;
+      font-family: 'Rubik', sans-serif;
+    }
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      z-index: 1;
+    }
+    .sci-fi-panel {
+      border: 2px solid #39ff14;
+      background: rgba(9, 15, 28, 0.92);
+      backdrop-filter: blur(10px);
+    }
+    .portal-glow {
+      box-shadow: 0 0 18px rgba(57, 255, 20, 0.45), inset 0 0 10px rgba(57, 255, 20, 0.25);
+    }
+    .cyan-glow {
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.4), inset 0 0 8px rgba(0, 240, 255, 0.2);
+    }
+    #joystickBase {
+      width: 122px;
+      height: 122px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, rgba(15, 23, 42, 0.95), rgba(2, 6, 23, 0.98));
+      border: 2.5px solid rgba(0, 240, 255, 0.75);
+      box-shadow: 0 0 22px rgba(0, 240, 255, 0.25), inset 0 0 14px rgba(0, 0, 0, 0.8);
+      position: relative;
+      touch-action: none;
+    }
+    #joystickKnob {
+      width: 52px;
+      height: 52px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #bbf7d0, #39ff14 62%, #15803d);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 14px rgba(57, 255, 20, 0.65);
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #39ff14;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="text-white">
+
+  <!-- Fullscreen 2.5D World Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- TOP HUD -->
+  <header class="fixed top-0 left-0 right-0 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+    <!-- Left: Rick & Morty Card + Morty Toggle -->
+    <div class="flex items-center gap-2.5 sci-fi-panel rounded-2xl px-3 py-2 pointer-events-auto shadow-xl">
+      <div class="flex -space-x-2 shrink-0">
+        <div class="w-11 h-11 rounded-xl bg-slate-900 border-2 border-[#39ff14] flex items-center justify-center overflow-hidden z-10">
+          <canvas id="hudRickCanvas" width="44" height="44"></canvas>
+        </div>
+        <div id="hudMortyAvatarWrap" class="w-11 h-11 rounded-xl bg-slate-900 border-2 border-amber-400 flex items-center justify-center overflow-hidden transition-opacity">
+          <canvas id="hudMortyCanvas" width="44" height="44"></canvas>
+        </div>
+      </div>
+
+      <div class="min-w-[138px] sm:min-w-[180px]">
+        <div class="flex items-center justify-between gap-1.5">
+          <span id="hudRickSkinName" class="font-black text-xs text-[#39ff14] truncate max-w-[125px]">Рик C-137</span>
+          <button id="btnQuickToggleMorty" type="button" class="text-[10px] font-black px-2 py-0.5 rounded-md border transition bg-amber-500/20 border-amber-400 text-amber-300 hover:bg-amber-500/35">
+            Морти: ВКЛ
+          </button>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1.5 border border-slate-700">
+          <div id="hudHpBar" class="h-full bg-gradient-to-r from-emerald-500 to-[#39ff14] transition-all duration-150" style="width: 100%;"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-300 mt-1">
+          <span>💰 <b id="hudSchmeckles" class="text-amber-400">500</b></span>
+          <span id="hudZoneSafetyBadge" class="font-bold text-emerald-400">🛡️ Мирная зона</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Room & Location Switcher -->
+    <div class="sci-fi-panel rounded-2xl px-3 py-1.5 text-center pointer-events-auto shadow-xl hidden lg:flex flex-col items-center">
+      <div class="flex items-center gap-2">
+        <span id="hudDimCode" class="text-[10px] uppercase tracking-widest bg-cyan-950 text-[#00f0ff] border border-cyan-700 px-2 py-0.5 rounded-full font-bold">C-137 • ДОМ</span>
+        <span id="hudLocationName" class="text-sm font-black text-white">Гараж Рика</span>
+      </div>
+      <div id="houseRoomsQuickBar" class="flex items-center gap-1 mt-1.5">
+        <button type="button" data-room="garage" class="room-pill px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#39ff14] text-slate-950">Гараж</button>
+        <button type="button" data-room="kitchen" class="room-pill px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Кухня</button>
+        <button type="button" data-room="living_room" class="room-pill px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Гостиная</button>
+        <button type="button" data-room="morty_room" class="room-pill px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Комната Морти</button>
+        <button type="button" data-room="rick_room" class="room-pill px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Комната Рика</button>
+        <button type="button" data-room="yard" class="room-pill px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 hover:bg-slate-700">Двор</button>
+      </div>
+    </div>
+
+    <!-- Right: Action Buttons -->
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto flex-wrap justify-end">
+      <button id="btnVoiceMorty" type="button" class="bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 border-2 border-white hover:brightness-110 active:scale-95 transition px-3.5 py-2 rounded-2xl flex items-center gap-1.5 font-black text-xs sm:text-sm shadow-lg">
+        <span id="btnVoiceIcon" class="text-base">🎙️</span>
+        <span id="btnVoiceLabel">Включить голос</span>
+      </button>
+
+      <button id="btnOpenPortals" type="button" class="sci-fi-panel portal-glow hover:bg-emerald-950/90 active:scale-95 transition px-3 py-2 rounded-2xl flex items-center gap-1.5 font-bold text-xs sm:text-sm text-[#39ff14]">
+        <span class="text-base">🌀</span>
+        <span>Миры и Генератор</span>
+      </button>
+
+      <button id="btnOpenWardrobe" type="button" class="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 border-2 border-[#00f0ff] cyan-glow active:scale-95 transition px-3 py-2 rounded-2xl flex items-center gap-1.5 font-bold text-xs sm:text-sm text-white shadow-lg">
+        <span class="text-base">🧬</span>
+        <span>Скины</span>
+      </button>
+
+      <button id="btnResetView" type="button" class="sci-fi-panel hover:bg-slate-800 active:scale-95 transition px-2.5 py-2 rounded-2xl text-xs font-bold text-cyan-300" title="Сбросить позицию и камеру">
+        🎯 Сброс
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Room Bar & Status Pill -->
+  <div class="fixed top-20 left-1/2 -translate-x-1/2 lg:hidden z-10 flex flex-col items-center gap-1 w-full px-2 pointer-events-none">
+    <div id="hudLocationMobile" class="bg-slate-950/90 border border-[#00f0ff]/60 px-3 py-1 rounded-full text-[11px] font-bold text-[#00f0ff] whitespace-nowrap">
+      Гараж Рика • 🛡️ Мир
+    </div>
+    <div class="flex items-center gap-1 overflow-x-auto max-w-full pointer-events-auto bg-slate-950/85 p-1 rounded-xl border border-slate-800">
+      <button type="button" data-room="garage" class="room-pill px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#39ff14] text-slate-950">Гараж</button>
+      <button type="button" data-room="kitchen" class="room-pill px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300">Кухня</button>
+      <button type="button" data-room="living_room" class="room-pill px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300">Гостиная</button>
+      <button type="button" data-room="morty_room" class="room-pill px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300">Комн. Морти</button>
+      <button type="button" data-room="rick_room" class="room-pill px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300">Комн. Рика</button>
+      <button type="button" data-room="yard" class="room-pill px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-300">Двор</button>
+    </div>
+  </div>
+
+  <!-- On-Screen Loop & Room Status Pill -->
+  <div id="engineStatusPill" class="fixed top-20 right-3 z-20 bg-slate-950/85 border border-slate-700/90 px-3 py-1 rounded-full text-[10px] font-bold text-slate-300 pointer-events-none hidden sm:flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-[#39ff14]"></span>
+    <span id="engineStatusText">2.5D Активен • 60 FPS</span>
+  </div>
+
+  <!-- Morty Voice Companion Panel -->
+  <div id="mortyCommsPanel" class="fixed bottom-36 left-4 z-30 w-[305px] sm:w-[350px] sci-fi-panel rounded-2xl p-3 shadow-2xl hidden flex-col gap-2">
+    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+      <div class="flex items-center gap-2">
+        <span id="voiceStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+        <span id="mortyCommsTitle" class="font-black text-xs text-amber-400">Голос с Морти</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btnPanelToggleMorty" type="button" class="text-[10px] bg-slate-800 hover:bg-slate-700 border border-slate-600 px-2 py-0.5 rounded-lg font-bold text-amber-300">
+          👁️ Убрать Морти
+        </button>
+        <button id="btnCloseComms" type="button" class="text-slate-400 hover:text-white font-bold px-1.5 text-sm">✕</button>
+      </div>
+    </div>
+
+    <div id="voiceStateBanner" class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300 flex items-center justify-between">
+      <span id="voiceStateText">Нажмите «Включить голос» и говорите</span>
+      <span id="voiceModeBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">RU</span>
+    </div>
+
+    <div id="mortyTranscriptBox" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 max-h-28 overflow-y-auto leading-relaxed">
+      <span class="text-amber-300 font-bold">Морти:</span> Ох, Рик, я на связи! Нажми «Включить голос» и говори вслух — я отвечу голосом!
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnPanelVoiceToggle" type="button" class="flex-1 py-2 px-3 rounded-xl font-black text-xs bg-[#39ff14] text-slate-950 hover:brightness-110 transition">
+        🎙️ Включить голос
+      </button>
+      <button id="btnMortySpeakNow" type="button" class="py-2 px-2.5 rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300">
+        🔊 Сказать
+      </button>
+    </div>
+  </div>
+
+  <!-- Contextual Door / Machine Prompt -->
+  <div id="interactPrompt" class="fixed bottom-28 left-1/2 -translate-x-1/2 hidden z-20">
+    <button id="btnInteract" type="button" class="bg-[#39ff14] text-slate-950 font-black px-5 py-2.5 rounded-full shadow-xl border-2 border-white text-xs sm:text-sm flex items-center gap-2">
+      <span>🚪</span>
+      <span id="interactText">Открыть [E]</span>
+    </button>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastBox" class="fixed top-28 right-4 z-40 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Bottom-Left Analog Walking Joystick -->
+  <div id="joystickContainer" class="fixed bottom-4 left-4 z-20 flex flex-col items-center gap-1 pointer-events-auto">
+    <div id="joystickBase" title="Перетащите для ходьбы">
+      <div id="joystickKnob"></div>
+    </div>
+    <span class="text-[10px] font-bold text-cyan-300 bg-slate-950/85 px-2 py-0.5 rounded-full border border-cyan-800/80">
+      🕹️ Джойстик ходьбы
+    </span>
+  </div>
+
+  <!-- Bottom-Right Portal & Blaster Buttons -->
+  <div class="fixed bottom-4 right-4 flex items-center gap-2 z-20">
+    <button id="btnShootPortal" type="button" class="px-3.5 py-3 rounded-2xl bg-emerald-950/95 border-2 border-[#39ff14] portal-glow active:scale-95 transition flex items-center gap-2 shadow-xl">
+      <span class="text-xl">🌀</span>
+      <div class="text-left">
+        <div class="text-xs font-black text-[#39ff14]">ПОРТАЛ</div>
+        <div class="text-[10px] text-emerald-300 hidden sm:block">Клавиша Q</div>
+      </div>
+    </button>
+
+    <button id="btnFireBlaster" type="button" class="px-3.5 py-3 rounded-2xl bg-gradient-to-br from-rose-600 to-amber-600 border-2 border-white active:scale-95 transition flex items-center gap-2 shadow-xl">
+      <span class="text-xl">🔫</span>
+      <div class="text-left">
+        <div class="text-xs font-black text-white">БЛАСТЕР</div>
+        <div class="text-[10px] text-rose-100 hidden sm:block">Пробел</div>
+      </div>
+    </button>
+  </div>
+
+  <!-- MODAL 1: WORLDS & CUSTOM WORLD GENERATOR -->
+  <div id="portalModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="sci-fi-panel portal-glow rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="p-4 sm:p-5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-[#39ff14] flex items-center gap-2">
+            <span>🌀</span> Миры и Генератор Измерений
+          </h2>
+          <p class="text-xs text-slate-300">Дом Смитов всегда мирный. Создайте свой мир (мирный или враждебный) или выберите готовый.</p>
+        </div>
+        <button id="closePortalModal" type="button" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-rose-600 text-white font-bold text-lg flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Custom World Generator -->
+        <div class="lg:col-span-5 bg-slate-950/90 border-2 border-[#00f0ff]/60 rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-950 text-[#00f0ff] border border-cyan-600 mb-1.5">
+              ✨ ГЕНЕРАТОР МИРОВ
+            </div>
+            <h3 class="text-lg font-black text-white mb-2">Создать новый мир</h3>
+
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Название или идея мира:</label>
+            <input id="genWorldName" type="text" placeholder="Например: Кристальная Цитадель..." class="w-full bg-slate-900 border border-slate-700 focus:border-[#00f0ff] outline-none rounded-xl px-3 py-2 text-xs text-white mb-3" style="user-select: text; -webkit-user-select: text;" />
+
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Биом:</label>
+            <select id="genWorldBiome" class="w-full bg-slate-900 border border-slate-700 focus:border-[#00f0ff] outline-none rounded-xl px-3 py-2 text-xs text-white mb-3">
+              <option value="neon">🌃 Неоновый Кибер-Мир</option>
+              <option value="acid">🧪 Кислотные Джунгли</option>
+              <option value="ice">❄️ Ледяное Измерение</option>
+              <option value="candy">🍩 Конфетная Планета</option>
+              <option value="desert">🏜️ Пустошь Газорпазорп</option>
+              <option value="void">🌌 Космические Руины</option>
+            </select>
+
+            <label class="block text-[11px] font-bold text-slate-400 mb-1">Тип мира:</label>
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <button type="button" id="btnGenPeaceful" class="py-2 px-2.5 rounded-xl text-xs font-black border-2 border-[#39ff14] bg-emerald-950/80 text-[#39ff14]">
+                🛡️ Мирный
+              </button>
+              <button type="button" id="btnGenHostile" class="py-2 px-2.5 rounded-xl text-xs font-black border-2 border-slate-700 bg-slate-900 text-slate-300 hover:border-rose-500">
+                ⚔️ Враждебный
+              </button>
+            </div>
+          </div>
+
+          <button id="btnCreateCustomWorld" type="button" class="w-full py-3 rounded-2xl font-black text-sm bg-gradient-to-r from-[#00f0ff] to-[#39ff14] text-slate-950 hover:brightness-110 active:scale-95 transition shadow-lg">
+            🚀 Сгенерировать и открыть портал
+          </button>
+        </div>
+
+        <!-- Preset Worlds -->
+        <div class="lg:col-span-7 flex flex-col gap-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Доступные локации и миры</div>
+          <div id="worldsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: SEPARATE RICK & MORTY SKINS -->
+  <div id="wardrobeModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-slate-900 border-2 border-[#00f0ff] rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-4 sm:p-5 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-[#00f0ff] flex items-center gap-2">
+            <span>🧬</span> Скины Рика и Морти
+          </h2>
+          <p class="text-xs text-slate-400">Выберите скины отдельно для Рика и для Морти или уберите Морти.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnWardrobeToggleMorty" type="button" class="bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400 text-amber-300 text-xs font-black px-3 py-2 rounded-xl transition">
+            👤 Морти: ВКЛ
+          </button>
+          <button id="closeWardrobeModal" type="button" class="w-10 h-10 rounded-full bg-slate-800 hover:bg-rose-600 text-white font-bold text-lg flex items-center justify-center">✕</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Live 2.5D Preview -->
+        <div class="lg:col-span-5 bg-slate-950/90 border border-slate-800 rounded-2xl p-4 flex flex-col items-center justify-between">
+          <div class="w-full text-center">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#39ff14]">2.5D Предпросмотр</span>
+          </div>
+
+          <div class="w-full h-52 rounded-2xl bg-gradient-to-b from-slate-800/80 to-slate-950 border-2 border-[#39ff14]/60 flex items-center justify-center my-2">
+            <canvas id="duoPreviewCanvas" width="280" height="200"></canvas>
+          </div>
+
+          <div class="w-full space-y-2 text-xs">
+            <div class="bg-slate-900 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+              <span class="text-slate-400">Рик:</span>
+              <b id="previewRickName" class="text-[#39ff14]">Рик C-137</b>
+            </div>
+            <div class="bg-slate-900 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+              <span class="text-slate-400">Морти:</span>
+              <b id="previewMortyName" class="text-amber-400">Классический Морти</b>
+            </div>
+          </div>
+
+          <button id="btnApplySkins" type="button" class="w-full mt-3 py-3 rounded-2xl font-black text-sm bg-[#39ff14] text-slate-950 hover:brightness-110 active:scale-95 transition shadow-lg">
+            ✅ Готово
+          </button>
+        </div>
+
+        <!-- Tabs & Skin Cards -->
+      <div class="lg:col-span-7 flex flex-col">
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button id="tabRickSkins" type="button" class="py-2.5 px-4 rounded-xl font-black text-sm bg-[#39ff14] text-slate-950 transition">
+            🧪 Скины Рика (12)
+          </button>
+          <button id="tabMortySkins" type="button" class="py-2.5 px-4 rounded-xl font-black text-sm bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+            👦 Скины Морти (10)
+          </button>
+        </div>
+        <div id="skinsListGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto max-h-[340px] pr-1"></div>
+      </div>
+          <div id="skinsListGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto max-h-[340px] pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visible On-Screen Recovery Banner if a runtime exception ever happens -->
+  <div id="runtimeErrorBanner" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%] bg-rose-950/95 border-2 border-rose-400 text-rose-100 px-4 py-2.5 rounded-2xl shadow-2xl text-xs font-bold items-center justify-between gap-3">
+    <span id="runtimeErrorMessage">Восстановление рендера 2.5D...</span>
+    <button id="btnRecoverScene" type="button" class="bg-white text-slate-950 px-3 py-1 rounded-xl font-black shrink-0">
+      🔄 Восстановить
+    </button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      function showRuntimeRecovery(msg) {
+        const banner = document.getElementById('runtimeErrorBanner');
+        const textEl = document.getElementById('runtimeErrorMessage');
+        if (textEl && msg) {
+          textEl.textContent = `2.5D защита: ${msg}`;
+        }
+        if (banner) {
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+        }
+      }
+
+      function hideRuntimeRecovery() {
+        const banner = document.getElementById('runtimeErrorBanner');
+        if (banner) {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        }
+      }
+
+      // =========================================================================
+      // 1. SAFE CANVAS & LOOP STATE (GUARANTEED NEVER TO BLACK OR GREY OUT)
+      // =========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas ? canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d') : null;
+
+      function resizeCanvas() {
+        const w = Math.max(320, document.documentElement.clientWidth || window.innerWidth || 1280);
+        const h = Math.max(240, document.documentElement.clientHeight || window.innerHeight || 720);
+        if (canvas) {
+          canvas.width = w;
+          canvas.height = h;
+          canvas.style.width = '100vw';
+          canvas.style.height = '100vh';
+        }
+        return { w, h };
+      }
+
+      let viewSize = resizeCanvas();
+      window.addEventListener('resize', () => {
+        viewSize = resizeCanvas();
+        if (state && state.player) {
+          state.camera.x = state.player.x - viewSize.w / 2;
+          state.camera.y = state.player.y - viewSize.h / 2;
+        }
+      });
+
+      // =========================================================================
+      // 2. SKINS CATALOG (SEPARATE FOR RICK AND FOR MORTY)
+      // =========================================================================
+      const RICK_SKINS = [
+        { id: 'rick_c137', name: 'Рик C-137', badge: 'Оригинал', hp: 140, speed: 270, laser: '#39ff14', hair: '#93c5fd', skin: '#f3d2b3', coat: '#f8fafc', shirt: '#67e8f9', pants: '#854d0e', style: 'classic' },
+        { id: 'rick_prime', name: 'Рик Прайм', badge: 'Оригинальный Прайм', hp: 185, speed: 295, laser: '#22d3ee', hair: '#7dd3fc', skin: '#e6ccb2', coat: '#181d26', shirt: '#cbd5e1', pants: '#0f172a', style: 'prime' },
+        { id: 'pickle_rick', name: 'Огурчик Рик', badge: 'Крысиная броня', hp: 165, speed: 280, laser: '#4ade80', hair: '#15803d', skin: '#22c55e', coat: '#475569', shirt: '#16a34a', pants: '#334155', style: 'pickle' },
+        { id: 'doofus_rick', name: 'Дуфус Рик', badge: 'Горшок и зубки', hp: 145, speed: 260, laser: '#38bdf8', hair: '#93c5fd', skin: '#f3d2b3', coat: '#f8fafc', shirt: '#bae6fd', pants: '#64748b', style: 'doofus' },
+        { id: 'toxic_rick', name: 'Токсичный Рик', badge: 'Ядовитый', hp: 155, speed: 275, laser: '#a3e635', hair: '#84cc16', skin: '#4d7c0f', coat: '#1a2e05', shirt: '#bef264', pants: '#365314', style: 'toxic' },
+        { id: 'cyborg_rick', name: 'Киборг Рик', badge: 'Кибер-глаз', hp: 185, speed: 270, laser: '#f43f5e', hair: '#cbd5e1', skin: '#e2e8f0', coat: '#334155', shirt: '#ef4444', pants: '#0f172a', style: 'cyborg' },
+        { id: 'citadel_guard', name: 'Охранник Цитадели', badge: 'Визор', hp: 175, speed: 255, laser: '#38bdf8', hair: '#60a5fa', skin: '#e2c4a8', coat: '#1d4ed8', shirt: '#93c5fd', pants: '#1e293b', style: 'guard' },
+        { id: 'council_rick', name: 'Член Совета Риков', badge: 'Совет', hp: 160, speed: 265, laser: '#c084fc', hair: '#bae6fd', skin: '#f3d2b3', coat: '#6b21a8', shirt: '#f3e8ff', pants: '#3b0764', style: 'council' },
+        { id: 'cowboy_rick', name: 'Ковбой Рик', badge: 'Шляпа и пыльник', hp: 165, speed: 278, laser: '#f59e0b', hair: '#93c5fd', skin: '#f3d2b3', coat: '#78350f', shirt: '#fde68a', pants: '#451a03', style: 'cowboy' },
+        { id: 'cronenberg_rick', name: 'Кроненберг Рик', badge: 'Мутация', hp: 180, speed: 266, laser: '#e879f9', hair: '#d8b4fe', skin: '#d8b4fe', coat: '#581c87', shirt: '#f0abfc', pants: '#3b0764', style: 'cronenberg' },
+        { id: 'boss_rick', name: 'Рик-Бизнесмен', badge: 'Костюм и галстук', hp: 160, speed: 268, laser: '#facc15', hair: '#93c5fd', skin: '#f3d2b3', coat: '#111827', shirt: '#f8fafc', pants: '#111827', style: 'council' },
+        { id: 'plumbus_rick', name: 'Рик-Плюмбус', badge: 'Шлиф и шлёп', hp: 170, speed: 278, laser: '#f472b6', hair: '#f9a8d4', skin: '#fbcfe8', coat: '#fdf2f8', shirt: '#f472b6', pants: '#9d174d', style: 'classic' }
+      ];
+
+      const MORTY_SKINS = [
+        { id: 'morty_classic', name: 'Классический Морти', badge: 'Обычный', hair: '#854d0e', skin: '#f5d0a9', coat: '#fde047', shirt: '#fef08a', pants: '#2563eb', style: 'classic_morty' },
+        { id: 'evil_morty', name: 'Злой Морти', badge: 'Повязка на глаз', hair: '#854d0e', skin: '#f5d0a9', coat: '#facc15', shirt: '#fde047', pants: '#1d4ed8', style: 'eyepatch' },
+        { id: 'president_morty', name: 'Президент Морти', badge: 'Костюм и повязка', hair: '#713f12', skin: '#f5d0a9', coat: '#1e293b', shirt: '#ffffff', pants: '#0f172a', style: 'president' },
+        { id: 'golden_morty', name: 'Золотой Морти', badge: 'Корона', hair: '#fbbf24', skin: '#fef08a', coat: '#0f172a', shirt: '#facc15', pants: '#78350f', style: 'golden' },
+        { id: 'cyber_morty', name: 'Морти-Киборг', badge: 'Кибер-глаз', hair: '#64748b', skin: '#cbd5e1', coat: '#0ea5e9', shirt: '#38bdf8', pants: '#0f172a', style: 'cyborg' },
+        { id: 'punk_morty', name: 'Панк Морти', badge: 'Ирокез и куртка', hair: '#ef4444', skin: '#f5d0a9', coat: '#18181b', shirt: '#f43f5e', pants: '#27272a', style: 'punk' },
+        { id: 'lawyer_morty', name: 'Морти-Адвокат', badge: 'Деловой стиль', hair: '#854d0e', skin: '#f5d0a9', coat: '#334155', shirt: '#f8fafc', pants: '#1e293b', style: 'classic_morty' },
+        { id: 'pirate_morty', name: 'Морти-Пират', badge: 'Морской волк', hair: '#78350f', skin: '#f5d0a9', coat: '#7f1d1d', shirt: '#fef3c7', pants: '#1e293b', style: 'eyepatch' },
+        { id: 'astro_morty', name: 'Морти-Космонавт', badge: 'Скафандр', hair: '#854d0e', skin: '#f5d0a9', coat: '#f8fafc', shirt: '#38bdf8', pants: '#475569', style: 'classic_morty' },
+        { id: 'omega_morty', name: 'Морти-Омега', badge: 'Золотой Омега', hair: '#facc15', skin: '#fef9c3', coat: '#1e1b4b', shirt: '#facc15', pants: '#090d16', style: 'golden' }
+      ];
+
+      // =========================================================================
+      // 3. SMITH HOUSE ROOMS (100% PEACEFUL, NO ENEMIES) & WORLDS
+      // =========================================================================
+      const HOUSE_ROOMS = {
+        garage: {
+          id: 'garage',
+          isHouse: true,
+          hostile: false,
+          name: 'Гараж Рика',
+          shortName: 'Гараж Рика',
+          code: 'C-137 • ДОМ',
+          worldW: 1500,
+          worldH: 1050,
+          floorColor: '#2a3344',
+          gridColor: '#374359',
+          wallTop: '#64748b',
+          wallSide: '#334155',
+          spawn: { x: 640, y: 560 },
+          build(props) {
+            props.push({ type: 'workbench', x: 180, y: 170, w: 340, d: 90, h: 55, top: '#92400e', side: '#451a03', label: 'Верстак (Колбы и Плюмбус)' });
+            props.push({ type: 'wardrobe_term', x: 580, y: 150, w: 145, d: 80, h: 92, top: '#0284c7', side: '#0f172a', label: 'Скины [E]', interact: 'wardrobe' });
+            props.push({ type: 'portal_term', x: 780, y: 150, w: 155, d: 80, h: 88, top: '#16a34a', side: '#052e16', label: 'Генератор Миров [E]', interact: 'portals' });
+            props.push({ type: 'shelf', x: 110, y: 420, w: 95, d: 230, h: 85, top: '#2563eb', side: '#1e3a8a', label: 'Шкаф Мисиксов' });
+            props.push({ type: 'spaceship', x: 1040, y: 370, w: 300, d: 200, h: 72, top: '#94a3b8', side: '#334155', label: 'Корабль Рика' });
+            props.push({ type: 'door', x: 350, y: 950, w: 145, d: 44, h: 80, top: '#d97706', side: '#78350f', label: '🚪 Кухня', targetRoom: 'kitchen' });
+            props.push({ type: 'door', x: 1110, y: 950, w: 160, d: 44, h: 80, top: '#16a34a', side: '#14532d', label: '🌿 Двор', targetRoom: 'yard' });
+          }
+        },
+        kitchen: {
+          id: 'kitchen',
+          isHouse: true,
+          hostile: false,
+          name: 'Кухня Смитов',
+          shortName: 'Кухня',
+          code: 'C-137 • ДОМ',
+          worldW: 1360,
+          worldH: 980,
+          floorColor: '#423529',
+          gridColor: '#544435',
+          wallTop: '#eab308',
+          wallSide: '#854d0e',
+          spawn: { x: 420, y: 690 },
+          build(props) {
+            props.push({ type: 'counter', x: 180, y: 155, w: 400, d: 85, h: 55, top: '#f8fafc', side: '#94a3b8', label: 'Кухня и Плита' });
+            props.push({ type: 'fridge', x: 640, y: 145, w: 110, d: 85, h: 100, top: '#e2e8f0', side: '#64748b', label: 'Холодильник' });
+            props.push({ type: 'table', x: 520, y: 420, w: 280, d: 145, h: 48, top: '#b45309', side: '#78350f', label: 'Стол Смитов' });
+            props.push({ type: 'door', x: 240, y: 885, w: 145, d: 44, h: 80, top: '#64748b', side: '#334155', label: '🚪 Гараж', targetRoom: 'garage' });
+            props.push({ type: 'door', x: 920, y: 885, w: 145, d: 44, h: 80, top: '#3b82f6', side: '#1e3a8a', label: '🚪 Гостиная', targetRoom: 'living_room' });
+          }
+        },
+        living_room: {
+          id: 'living_room',
+          isHouse: true,
+          hostile: false,
+          name: 'Гостиная',
+          shortName: 'Гостиная',
+          code: 'C-137 • ДОМ',
+          worldW: 1420,
+          worldH: 1000,
+          floorColor: '#3a2e2e',
+          gridColor: '#4d3d3d',
+          wallTop: '#f472b6',
+          wallSide: '#831843',
+          spawn: { x: 680, y: 560 },
+          build(props) {
+            props.push({ type: 'tv', x: 540, y: 150, w: 280, d: 75, h: 74, top: '#00f0ff', side: '#1e293b', label: '📺 Межпространственное ТВ' });
+            props.push({ type: 'sofa', x: 500, y: 460, w: 360, d: 120, h: 52, top: '#92400e', side: '#451a03', label: 'Диван Смитов' });
+            props.push({ type: 'door', x: 200, y: 905, w: 140, d: 44, h: 80, top: '#eab308', side: '#854d0e', label: '🚪 Кухня', targetRoom: 'kitchen' });
+            props.push({ type: 'door', x: 620, y: 905, w: 155, d: 44, h: 80, top: '#facc15', side: '#713f12', label: '⬆️ Комната Морти', targetRoom: 'morty_room' });
+            props.push({ type: 'door', x: 1040, y: 905, w: 155, d: 44, h: 80, top: '#38bdf8', side: '#0369a1', label: '⬆️ Комната Рика', targetRoom: 'rick_room' });
+          }
+        },
+        morty_room: {
+          id: 'morty_room',
+          isHouse: true,
+          hostile: false,
+          name: 'Комната Морти',
+          shortName: 'Комната Морти',
+          code: 'C-137 • ДОМ',
+          worldW: 1220,
+          worldH: 920,
+          floorColor: '#263142',
+          gridColor: '#374863',
+          wallTop: '#60a5fa',
+          wallSide: '#1e3a8a',
+          spawn: { x: 600, y: 500 },
+          build(props) {
+            props.push({ type: 'bed', x: 200, y: 200, w: 180, d: 230, h: 48, top: '#3b82f6', side: '#1d4ed8', label: 'Кровать Морти' });
+            props.push({ type: 'workbench', x: 760, y: 180, w: 240, d: 90, h: 52, top: '#b45309', side: '#78350f', label: 'Стол Морти' });
+            props.push({ type: 'door', x: 520, y: 825, w: 160, d: 44, h: 80, top: '#f472b6', side: '#831843', label: '⬇️ Гостиная', targetRoom: 'living_room' });
+          }
+        },
+        rick_room: {
+          id: 'rick_room',
+          isHouse: true,
+          hostile: false,
+          name: 'Комната Рика',
+          shortName: 'Комната Рика',
+          code: 'C-137 • ДОМ',
+          worldW: 1220,
+          worldH: 920,
+          floorColor: '#1b263b',
+          gridColor: '#2b3d5c',
+          wallTop: '#38bdf8',
+          wallSide: '#0f172a',
+          spawn: { x: 600, y: 500 },
+          build(props) {
+            props.push({ type: 'bed', x: 200, y: 200, w: 190, d: 230, h: 48, top: '#64748b', side: '#334155', label: 'Кровать Рика' });
+            props.push({ type: 'wardrobe_term', x: 760, y: 170, w: 150, d: 85, h: 92, top: '#0284c7', side: '#0f172a', label: 'Скины [E]', interact: 'wardrobe' });
+            props.push({ type: 'door', x: 520, y: 825, w: 160, d: 44, h: 80, top: '#f472b6', side: '#831843', label: '⬇️ Гостиная', targetRoom: 'living_room' });
+          }
+        },
+        yard: {
+          id: 'yard',
+          isHouse: true,
+          hostile: false,
+          name: 'Двор дома Смитов',
+          shortName: 'Двор',
+          code: 'C-137 • ДОМ',
+          worldW: 1560,
+          worldH: 1080,
+          floorColor: '#166534',
+          gridColor: '#15803d',
+          wallTop: '#a16207',
+          wallSide: '#713f12',
+          spawn: { x: 760, y: 560 },
+          build(props) {
+            props.push({ type: 'tree', x: 260, y: 240, w: 120, d: 110, h: 110, top: '#22c55e', side: '#78350f', label: 'Дерево' });
+            props.push({ type: 'tree', x: 1180, y: 260, w: 120, d: 110, h: 110, top: '#22c55e', side: '#78350f', label: '' });
+            props.push({ type: 'portal_term', x: 710, y: 200, w: 160, d: 80, h: 85, top: '#39ff14', side: '#052e16', label: 'Генератор Миров [E]', interact: 'portals' });
+            props.push({ type: 'door', x: 710, y: 985, w: 170, d: 44, h: 80, top: '#64748b', side: '#334155', label: '🚪 Гараж', targetRoom: 'garage' });
+          }
+        }
+      };
+
+      const PRESET_WORLDS = [
+        {
+          id: 'garage',
+          isHouse: true,
+          hostile: false,
+          name: 'Дом Смитов: Гараж Рика',
+          shortName: 'Гараж Рика',
+          code: 'C-137 • МИР',
+          desc: 'Мирный дом и гараж. Никто не нападает.'
+        },
+        {
+          id: 'citadel_hub',
+          hostile: false,
+          name: 'Цитадель Риков (Мирный)',
+          shortName: 'Цитадель Риков',
+          code: 'CTD-01 • МИР',
+          desc: 'Безопасный мир Цитадели с монументом и терминалами.'
+        },
+        {
+          id: 'cronenberg_world',
+          hostile: true,
+          name: 'Мир Кроненбергов (Враждебный)',
+          shortName: 'Кроненберги',
+          code: 'CRN-99 • БОЙ',
+          desc: 'Враждебное измерение с атакующими мутантами.',
+          worldW: 1750,
+          worldH: 1250,
+          floorColor: '#2d1936',
+          gridColor: '#482457',
+          wallTop: '#a855f7',
+          wallSide: '#581c87',
+          propStyle: 'crystal',
+          enemyColor: '#c084fc',
+          enemyCount: 5
+        },
+        {
+          id: 'gazorp_world',
+          hostile: true,
+          name: 'Газорпазорп (Враждебный)',
+          shortName: 'Газорпазорп',
+          code: 'GZP-42 • БОЙ',
+          desc: 'Опасные красные пустоши с враждебными жителями.',
+          worldW: 1750,
+          worldH: 1250,
+          floorColor: '#421818',
+          gridColor: '#662424',
+          wallTop: '#ef4444',
+          wallSide: '#7f1d1d',
+          propStyle: 'rock',
+          enemyColor: '#f87171',
+          enemyCount: 5
+        }
+      ];
+
+      const BIOMES = {
+        neon: { floor: '#0c1326', grid: '#1d2b53', top: '#00f0ff', side: '#1e3a8a', style: 'crystal', enemy: '#38bdf8' },
+        acid: { floor: '#132a13', grid: '#1f421f', top: '#84cc16', side: '#365314', style: 'crystal', enemy: '#a3e635' },
+        ice: { floor: '#0c2d48', grid: '#145da0', top: '#7dd3fc', side: '#0369a1', style: 'crystal', enemy: '#bae6fd' },
+        candy: { floor: '#461547', grid: '#682169', top: '#f472b6', side: '#9d174d', style: 'rock', enemy: '#f9a8d4' },
+        desert: { floor: '#421818', grid: '#662424', top: '#f97316', side: '#7c2d12', style: 'rock', enemy: '#fb923c' },
+        void: { floor: '#111827', grid: '#1f2937', top: '#a855f7', side: '#4c1d95', style: 'crystal', enemy: '#c084fc' }
+      };
+
+      // =========================================================================
+      // 4. GAME STATE
+      // =========================================================================
+      const state = {
+        currentLoc: HOUSE_ROOMS.garage,
+        customWorlds: [],
+        rickSkinId: 'rick_c137',
+        mortySkinId: 'morty_classic',
+        mortyEnabled: true,
+        wardrobeTab: 'rick',
+        genHostile: false,
+        schmeckles: 500,
+        worldW: 1500,
+        worldH: 1050,
+        camera: { x: 0, y: 0 },
+        player: {
+          x: 640,
+          y: 560,
+          vx: 0,
+          vy: 0,
+          hp: 140,
+          maxHp: 140,
+          facing: 1,
+          aimAngle: 0,
+          walk: 0,
+          cooldown: 0,
+          invuln: 0,
+          target: null
+        },
+        morty: {
+          x: 575,
+          y: 575,
+          facing: 1,
+          walk: 0,
+          speaking: false
+        },
+        props: [],
+        portals: [],
+        enemies: [],
+        bullets: [],
+        particles: [],
+        keys: {},
+        joystick: { active: false, pointerId: null, dx: 0, dy: 0, maxR: 36 },
+        interactable: null,
+        lastFrame: performance.now(),
+        fpsSmooth: 60
+      };
+
+      function getRickSkin() {
+        return RICK_SKINS.find(s => s.id === state.rickSkinId) || RICK_SKINS[0];
+      }
+      function getMortySkin() {
+        return MORTY_SKINS.find(s => s.id === state.mortySkinId) || MORTY_SKINS[0];
+      }
+
+      // Solid collision check & safe unstuck push-out helper
+      function isInsideSolidProp(px, py, pad = 16) {
+        for (const prop of state.props) {
+          if (prop.targetRoom) continue;
+          if (
+            px > prop.x - pad &&
+            px < prop.x + prop.w + pad &&
+            py > prop.y - pad * 0.7 &&
+            py < prop.y + prop.d + pad * 0.7
+          ) {
+            return prop;
+          }
+        }
+        return null;
+      }
+
+      function resolveWalkablePosition(px, py, pad = 18) {
+        const minX = 68;
+        const maxX = Math.max(minX + 40, state.worldW - 68);
+        const minY = 96;
+        const maxY = Math.max(minY + 40, state.worldH - 68);
+
+        let cx = Math.max(minX, Math.min(maxX, px));
+        let cy = Math.max(minY, Math.min(maxY, py));
+
+        if (!isInsideSolidProp(cx, cy, pad)) {
+          return { x: cx, y: cy };
+        }
+
+        // Spiral / radial search for nearest clear walkable floor tile
+        for (let radius = 18; radius <= 420; radius += 18) {
+          const steps = 24;
+          for (let i = 0; i < steps; i++) {
+            const ang = (i / steps) * Math.PI * 2;
+            const tx = Math.max(minX, Math.min(maxX, cx + Math.cos(ang) * radius));
+            const ty = Math.max(minY, Math.min(maxY, cy + Math.sin(ang) * radius));
+            if (!isInsideSolidProp(tx, ty, pad)) {
+              return { x: tx, y: ty };
+            }
+          }
+        }
+
+        return { x: cx, y: cy };
+      }
+
+      function toast(msg, color = '#39ff14') {
+        const box = document.getElementById('toastBox');
+        if (!box) return;
+        const el = document.createElement('div');
+        el.className = 'bg-slate-950/95 border-2 px-3.5 py-2 rounded-2xl text-xs font-bold shadow-xl transition-opacity duration-300';
+        el.style.borderColor = color;
+        el.style.color = color;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2300);
+      }
+
+      // =========================================================================
+      // 5. WORLD & ROOM LOADER
+      // =========================================================================
+      function loadWorldOrRoom(id, playPortalFx = false) {
+        const loc = HOUSE_ROOMS[id]
+          || PRESET_WORLDS.find(w => w.id === id)
+          || state.customWorlds.find(w => w.id === id)
+          || HOUSE_ROOMS.garage;
+
+        state.currentLoc = loc;
+        state.worldW = loc.worldW || 1600;
+        state.worldH = loc.worldH || 1150;
+        state.props = [];
+        state.portals = [];
+        state.enemies = [];
+        state.bullets = [];
+        state.player.target = null;
+
+        document.getElementById('hudDimCode').textContent = loc.code || 'C-137';
+        document.getElementById('hudLocationName').textContent = loc.name;
+        const badge = document.getElementById('hudZoneSafetyBadge');
+        badge.textContent = loc.hostile ? '⚔️ Враждебный мир' : '🛡️ Мирная зона';
+        badge.className = loc.hostile ? 'font-bold text-rose-400' : 'font-bold text-emerald-400';
+        document.getElementById('hudLocationMobile').textContent = `${loc.shortName} • ${loc.hostile ? '⚔️ Бой' : '🛡️ Мир'}`;
+
+        document.querySelectorAll('.room-pill').forEach(btn => {
+          const active = btn.dataset.room === loc.id;
+          btn.className = active
+            ? 'room-pill px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#39ff14] text-slate-950'
+            : 'room-pill px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 hover:bg-slate-700';
+        });
+
+        const W = state.worldW;
+        const H = state.worldH;
+        const wallTop = loc.wallTop || '#3b82f6';
+        const wallSide = loc.wallSide || '#1e3a8a';
+
+        // Perimeter 2.5D Walls
+        state.props.push({ type: 'wall', x: 0, y: 0, w: W, d: 52, h: 72, top: wallTop, side: wallSide });
+        state.props.push({ type: 'wall', x: 0, y: H - 44, w: W, d: 44, h: 64, top: wallTop, side: wallSide });
+        state.props.push({ type: 'wall', x: 0, y: 0, w: 44, d: H, h: 72, top: wallTop, side: wallSide });
+        state.props.push({ type: 'wall', x: W - 44, y: 0, w: 44, d: H, h: 72, top: wallTop, side: wallSide });
+
+        if (loc.isHouse && typeof loc.build === 'function') {
+          loc.build(state.props);
+        } else {
+          // Multiverse Dimension Props
+          state.props.push({ type: 'wardrobe_term', x: 420, y: 170, w: 145, d: 80, h: 90, top: '#0284c7', side: '#0f172a', label: 'Скины [E]', interact: 'wardrobe' });
+          state.props.push({ type: 'portal_term', x: W - 560, y: 170, w: 155, d: 80, h: 86, top: '#16a34a', side: '#052e16', label: 'Генератор Миров [E]', interact: 'portals' });
+
+          for (let i = 0; i < 6; i++) {
+            const px = 260 + (i % 3) * ((W - 600) / 2);
+            const py = 310 + Math.floor(i / 3) * 390;
+            state.props.push({
+              type: loc.propStyle || 'crystal',
+              x: px,
+              y: py,
+              w: 120,
+              d: 88,
+              h: 74,
+              top: wallTop,
+              side: wallSide,
+              label: ''
+            });
+          }
+
+          // Portal back to Garage
+          state.portals.push({
+            x: 240,
+            y: 230,
+            radius: 48,
+            targetId: 'garage',
+            label: 'Портал: Гараж Рика',
+            age: 0
+          });
+
+          // Enemies ONLY if this dimension is explicitly HOSTILE
+          if (loc.hostile) {
+            const count = loc.enemyCount || 4;
+            for (let i = 0; i < count; i++) {
+              spawnEnemy(loc);
+            }
+          }
+        }
+
+        const rawSpawn = loc.spawn || { x: Math.floor(W / 2), y: Math.floor(H / 2) + 70 };
+        const safeSpawn = resolveWalkablePosition(rawSpawn.x, rawSpawn.y, 20);
+        const safeMortySpawn = resolveWalkablePosition(safeSpawn.x - 58, safeSpawn.y + 18, 18);
+        state.player.x = safeSpawn.x;
+        state.player.y = safeSpawn.y;
+        state.player.vx = 0;
+        state.player.vy = 0;
+        state.morty.x = safeMortySpawn.x;
+        state.morty.y = safeMortySpawn.y;
+        state.camera.x = state.player.x - viewSize.w / 2;
+        state.camera.y = state.player.y - viewSize.h / 2;
+
+        if (playPortalFx) {
+          spawnParticles(state.player.x, state.player.y, '#39ff14', 24);
+        }
+      }
+
+      function spawnEnemy(loc) {
+        const W = state.worldW;
+        const H = state.worldH;
+        let ex = 300 + Math.random() * Math.max(200, W - 600);
+        let ey = 320 + Math.random() * Math.max(200, H - 520);
+        if (Math.hypot(ex - state.player.x, ey - state.player.y) < 280) {
+          ex = Math.max(120, W - ex);
+        }
+        state.enemies.push({
+          x: ex,
+          y: ey,
+          hp: 80,
+          maxHp: 80,
+          speed: 125,
+          color: loc.enemyColor || '#ef4444',
+          cooldown: 1.6 + Math.random() * 1.4,
+          flash: 0,
+          walk: Math.random() * 6
+        });
+      }
+
+      function spawnParticles(x, y, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = 40 + Math.random() * 130;
+          state.particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            r: 3 + Math.random() * 4,
+            color,
+            life: 0.45 + Math.random() * 0.3
+          });
+        }
+      }
+
+      function openGreenPortal(targetId = null) {
+        const p = state.player;
+        const px = Math.max(120, Math.min(state.worldW - 120, p.x + Math.cos(p.aimAngle) * 140));
+        const py = Math.max(140, Math.min(state.worldH - 120, p.y + Math.sin(p.aimAngle) * 140));
+
+        const all = [...state.customWorlds, ...PRESET_WORLDS];
+        let destId = targetId;
+        if (!destId) {
+          const idx = all.findIndex(w => w.id === state.currentLoc.id);
+          destId = all[(idx + 1) % all.length].id;
+        }
+        const destObj = all.find(w => w.id === destId) || HOUSE_ROOMS.garage;
+
+        state.portals = state.portals.filter(pt => !pt.temp);
+        state.portals.push({
+          x: px,
+          y: py,
+          radius: 48,
+          targetId: destObj.id,
+          label: `Портал: ${destObj.shortName}`,
+          age: 0,
+          temp: true
+        });
+        spawnParticles(px, py, '#39ff14', 22);
+        toast(`🌀 Открыт портал → ${destObj.shortName}`, '#39ff14');
+      }
+
+      function fireBlaster() {
+        const p = state.player;
+        if (p.cooldown > 0) return;
+        const rSkin = getRickSkin();
+        p.cooldown = 0.22;
+        state.bullets.push({
+          x: p.x + Math.cos(p.aimAngle) * 26,
+          y: p.y - 20 + Math.sin(p.aimAngle) * 26,
+          vx: Math.cos(p.aimAngle) * 650,
+          vy: Math.sin(p.aimAngle) * 650,
+          color: rSkin.laser,
+          fromPlayer: true,
+          dmg: 30,
+          life: 1.2
+        });
+      }
+
+      // =========================================================================
+      // 6. 2.5D RENDERER (PROPS, PORTALS, RICK & MORTY SKINS)
+      // =========================================================================
+      function drawProp25D(prop) {
+        const { x, y, w, d, h, top, side, type, label } = prop;
+
+        // Soft 2.5D ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.fillRect(x + 7, y + 7, w, d);
+
+        if (type === 'spaceship') {
+          const cx = x + w / 2;
+          const cy = y + d / 2;
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#090d16';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy + 10, w * 0.46, d * 0.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - 6, w * 0.44, d * 0.36, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.6)';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - 22, 58, 34, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (type === 'tree') {
+          const cx = x + w / 2;
+          const cy = y + d / 2;
+          ctx.fillStyle = side;
+          ctx.strokeStyle = '#090d16';
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(cx - 12, cy - 42, 24, 50);
+          ctx.strokeRect(cx - 12, cy - 42, 24, 50);
+
+          ctx.fillStyle = top;
+          ctx.beginPath();
+          ctx.arc(cx, cy - 64, 50, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#090d16';
+          ctx.fillStyle = side;
+          ctx.fillRect(x, y + d - h, w, h);
+          ctx.strokeRect(x, y + d - h, w, h);
+
+          ctx.fillStyle = top;
+          ctx.fillRect(x, y - h, w, d);
+          ctx.strokeRect(x, y - h, w, d);
+
+          if (type === 'workbench') {
+            ctx.fillStyle = '#39ff14';
+            ctx.beginPath();
+            ctx.arc(x + 65, y - h + 38, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#f472b6';
+            ctx.beginPath();
+            ctx.arc(x + 245, y - h + 42, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          } else if (type === 'wardrobe_term' || type === 'portal_term' || type === 'tv') {
+            ctx.fillStyle = type === 'wardrobe_term' ? '#00f0ff' : type === 'tv' ? '#c084fc' : '#39ff14';
+            ctx.fillRect(x + 16, y - h + 14, w - 32, d - 28);
+          } else if (type === 'bed') {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x + 14, y - h + 12, w - 28, 42);
+            ctx.strokeRect(x + 14, y - h + 12, w - 28, 42);
+          } else if (type === 'door') {
+            ctx.fillStyle = 'rgba(57, 255, 20, 0.35)';
+            ctx.fillRect(x + 10, y - 14, w - 20, 20);
+          }
+        }
+
+        if (label) {
+          ctx.font = 'bold 12px Rubik, sans-serif';
+          ctx.textAlign = 'center';
+          const lx = x + w / 2;
+          const ly = y - h - 10;
+          const tw = ctx.measureText(label).width + 14;
+          ctx.fillStyle = 'rgba(9, 15, 28, 0.88)';
+          ctx.beginPath();
+          ctx.roundRect(lx - tw / 2, ly - 13, tw, 18, 6);
+          ctx.fill();
+          ctx.fillStyle = (prop.interact || prop.targetRoom) ? '#39ff14' : '#e2e8f0';
+          ctx.fillText(label, lx, ly);
+        }
+      }
+
+      function drawPortal25D(pt) {
+        pt.age += 0.05;
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.scale(1, 0.62);
+        const grad = ctx.createRadialGradient(0, 0, 5, 0, 0, pt.radius * 1.2);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.4, '#39ff14');
+        grad.addColorStop(0.8, '#15803d');
+        grad.addColorStop(1, 'rgba(57, 255, 20, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, pt.radius * 1.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.font = 'bold 12px Rubik, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#39ff14';
+        ctx.fillText(pt.label, pt.x, pt.y - 42);
+      }
+
+      function drawCharacter25D(targetCtx, x, y, role, skin, opts = {}) {
+        if (!targetCtx) return;
+        const scale = opts.scale || 1;
+        const facing = opts.facing || 1;
+        const walk = opts.walk || 0;
+        const aimAngle = opts.aimAngle ?? 0;
+        const showGun = opts.showGun !== false;
+        const isMorty = role === 'morty';
+
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.scale(scale, scale);
+
+        // Ground shadow
+        targetCtx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        targetCtx.beginPath();
+        targetCtx.ellipse(0, 4, 21, 9, 0, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        const bob = Math.abs(Math.sin(walk)) * 4;
+        const legSwing = Math.sin(walk) * 6;
+        targetCtx.lineWidth = 2.4;
+        targetCtx.strokeStyle = '#090d16';
+
+        if (skin.style === 'pickle') {
+          // Pickle Rick with rat armor
+          targetCtx.fillStyle = '#64748b';
+          targetCtx.beginPath();
+          targetCtx.roundRect(-10, -14 + legSwing * 0.5, 7, 16, 3);
+          targetCtx.roundRect(3, -14 - legSwing * 0.5, 7, 16, 3);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          targetCtx.translate(0, -bob);
+          targetCtx.fillStyle = '#22c55e';
+          targetCtx.beginPath();
+          targetCtx.roundRect(-13, -62, 26, 50, 13);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          targetCtx.fillStyle = '#475569';
+          targetCtx.fillRect(-13, -35, 26, 6);
+          targetCtx.strokeRect(-13, -35, 26, 6);
+
+          const eo = facing * 2;
+          targetCtx.fillStyle = '#fef08a';
+          targetCtx.beginPath();
+          targetCtx.arc(-5 + eo, -43, 4, 0, Math.PI * 2);
+          targetCtx.arc(5 + eo, -43, 4, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          targetCtx.fillStyle = '#090d16';
+          targetCtx.beginPath();
+          targetCtx.arc(-5 + eo * 1.2, -43, 1.5, 0, Math.PI * 2);
+          targetCtx.arc(5 + eo * 1.2, -43, 1.5, 0, Math.PI * 2);
+          targetCtx.fill();
+        } else {
+          // Standard 2.5D bipedal body for Rick & Morty skins
+          const legH = isMorty ? 12 : 14;
+          const bodyH = isMorty ? 18 : 22;
+          const bodyY = -legH - bodyH;
+
+          // Legs / Pants
+          targetCtx.fillStyle = skin.pants || '#2563eb';
+          targetCtx.beginPath();
+          targetCtx.roundRect(-10, -legH + legSwing * 0.45, 7, legH, 3);
+          targetCtx.roundRect(3, -legH - legSwing * 0.45, 7, legH, 3);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          targetCtx.translate(0, -bob);
+
+          // Torso / Coat / Shirt
+          targetCtx.fillStyle = skin.coat || '#f8fafc';
+          targetCtx.beginPath();
+          targetCtx.roundRect(-14, bodyY, 28, bodyH, 6);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          targetCtx.fillStyle = skin.shirt || '#67e8f9';
+          targetCtx.beginPath();
+          targetCtx.moveTo(-5, bodyY + 1);
+          targetCtx.lineTo(5, bodyY + 1);
+          targetCtx.lineTo(3, bodyY + bodyH - 3);
+          targetCtx.lineTo(-3, bodyY + bodyH - 3);
+          targetCtx.closePath();
+          targetCtx.fill();
+
+          // Rick Prime Original Look: dark slate-black jacket, high collar, unibrow, drool
+          if (skin.style === 'prime') {
+            targetCtx.fillStyle = '#0f172a';
+            targetCtx.beginPath();
+            targetCtx.roundRect(-15, bodyY - 2, 30, bodyH + 3, 7);
+            targetCtx.fill();
+            targetCtx.stroke();
+
+            targetCtx.fillStyle = '#cbd5e1';
+            targetCtx.beginPath();
+            targetCtx.moveTo(-6, bodyY);
+            targetCtx.lineTo(6, bodyY);
+            targetCtx.lineTo(3, bodyY + bodyH - 4);
+            targetCtx.lineTo(-3, bodyY + bodyH - 4);
+            targetCtx.closePath();
+            targetCtx.fill();
+
+            targetCtx.fillStyle = '#22d3ee';
+            targetCtx.beginPath();
+            targetCtx.arc(0, bodyY + bodyH * 0.55, 3.5, 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+
+          // Cowboy duster & hat accents
+          if (skin.style === 'cowboy') {
+            targetCtx.fillStyle = '#78350f';
+            targetCtx.fillRect(-15, bodyY, 28, bodyH + 4);
+            targetCtx.strokeRect(-15, bodyY, 28, bodyH + 4);
+          }
+
+          const headY = bodyY - 14;
+          const headR = 15;
+
+          // Rick Spiky Hair
+          if (!isMorty && skin.style !== 'doofus') {
+            targetCtx.fillStyle = skin.hair;
+            targetCtx.beginPath();
+            const spikes = skin.style === 'prime' ? 13 : 11;
+            for (let i = 0; i <= spikes; i++) {
+              const a = Math.PI * 0.78 + (i / spikes) * Math.PI * 1.44;
+              const r = i % 2 === 0 ? (skin.style === 'prime' ? 26.5 : 25) : 16;
+              const sx = Math.cos(a) * r;
+              const sy = headY - 2 + Math.sin(a) * r;
+              if (i === 0) targetCtx.moveTo(sx, sy);
+              else targetCtx.lineTo(sx, sy);
+            }
+            targetCtx.closePath();
+            targetCtx.fill();
+            targetCtx.stroke();
+          }
+
+          // Head
+          targetCtx.fillStyle = skin.skin;
+          targetCtx.beginPath();
+          targetCtx.arc(0, headY, headR, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          // Doofus Bowl Hair, Punk Mohawk, or Morty Hair
+          if (skin.style === 'punk') {
+            targetCtx.fillStyle = skin.hair;
+            targetCtx.beginPath();
+            targetCtx.roundRect(-5, headY - 25, 10, 13, 4);
+            targetCtx.fill();
+            targetCtx.stroke();
+          } else if (skin.style === 'doofus' || isMorty) {
+            targetCtx.fillStyle = skin.hair;
+            targetCtx.beginPath();
+            targetCtx.arc(0, headY - 4, 15.5, Math.PI * 0.95, Math.PI * 2.05);
+            targetCtx.fill();
+            targetCtx.stroke();
+          }
+
+          if (skin.style === 'cowboy') {
+            targetCtx.fillStyle = '#92400e';
+            targetCtx.beginPath();
+            targetCtx.roundRect(-22, headY - 15, 44, 6, 3);
+            targetCtx.roundRect(-11, headY - 24, 22, 10, 4);
+            targetCtx.fill();
+            targetCtx.stroke();
+          }
+
+          // Eyes
+          const eo = facing * 2;
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.beginPath();
+          targetCtx.arc(-5 + eo, headY - 1, 4, 0, Math.PI * 2);
+          targetCtx.arc(5 + eo, headY - 1, 4, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          targetCtx.fillStyle = '#090d16';
+          targetCtx.beginPath();
+          targetCtx.arc(-5 + eo * 1.2, headY - 1, 1.5, 0, Math.PI * 2);
+          targetCtx.arc(5 + eo * 1.2, headY - 1, 1.5, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          // Rick Prime signature unibrow & subtle drool
+          if (skin.style === 'prime') {
+            targetCtx.strokeStyle = skin.hair;
+            targetCtx.lineWidth = 2.6;
+            targetCtx.beginPath();
+            targetCtx.moveTo(-8 + eo, headY - 6);
+            targetCtx.lineTo(8 + eo, headY - 6);
+            targetCtx.stroke();
+            targetCtx.strokeStyle = '#090d16';
+            targetCtx.lineWidth = 2.4;
+
+            targetCtx.fillStyle = '#99f6e4';
+            targetCtx.beginPath();
+            targetCtx.ellipse(2 + eo, headY + 7, 2, 4.5, 0, 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+
+          // Doofus buck teeth
+          if (skin.style === 'doofus') {
+            targetCtx.fillStyle = '#ffffff';
+            targetCtx.fillRect(-3 + eo, headY + 6, 3, 4);
+            targetCtx.fillRect(0 + eo, headY + 6, 3, 4);
+          }
+
+          // Evil Morty / President / Golden Eyepatch
+          if (skin.style === 'eyepatch' || skin.style === 'president' || skin.style === 'golden') {
+            targetCtx.fillStyle = skin.style === 'golden' ? '#facc15' : '#090d16';
+            targetCtx.beginPath();
+            targetCtx.arc(5 + eo, headY - 1, 4.8, 0, Math.PI * 2);
+            targetCtx.fill();
+            targetCtx.stroke();
+
+            if (skin.style === 'golden') {
+              targetCtx.fillStyle = '#facc15';
+              targetCtx.beginPath();
+              targetCtx.moveTo(-10, headY - 14);
+              targetCtx.lineTo(-5, headY - 22);
+              targetCtx.lineTo(0, headY - 16);
+              targetCtx.lineTo(5, headY - 22);
+              targetCtx.lineTo(10, headY - 14);
+              targetCtx.closePath();
+              targetCtx.fill();
+              targetCtx.stroke();
+            }
+          } else if (skin.style === 'cyborg') {
+            targetCtx.fillStyle = '#ef4444';
+            targetCtx.beginPath();
+            targetCtx.arc(5 + eo, headY - 1, 4.5, 0, Math.PI * 2);
+            targetCtx.fill();
+            targetCtx.stroke();
+          } else if (skin.style === 'guard') {
+            targetCtx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+            targetCtx.beginPath();
+            targetCtx.roundRect(-11 + eo, headY - 5, 22, 7, 3);
+            targetCtx.fill();
+            targetCtx.stroke();
+          }
+        }
+
+        // Portal Gun on Rick
+        if (showGun && !isMorty) {
+          targetCtx.save();
+          targetCtx.translate(0, -34);
+          targetCtx.rotate(aimAngle);
+          targetCtx.fillStyle = '#e2e8f0';
+          targetCtx.strokeStyle = '#090d16';
+          targetCtx.lineWidth = 2;
+          targetCtx.beginPath();
+          targetCtx.roundRect(7, -5, 19, 8, 3);
+          targetCtx.fill();
+          targetCtx.stroke();
+
+          targetCtx.fillStyle = skin.laser || '#39ff14';
+          targetCtx.beginPath();
+          targetCtx.arc(14, -7, 4, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.stroke();
+          targetCtx.restore();
+        }
+
+        targetCtx.restore();
+      }
+
+      // =========================================================================
+      // 7. UPDATE & DRAW LOOP WRAPPED IN TRY / CATCH
+      // =========================================================================
+      function updateWorld(dt) {
+        const p = state.player;
+        const rSkin = getRickSkin();
+
+        let mx = 0;
+        let my = 0;
+        if (state.keys['KeyW'] || state.keys['ArrowUp']) my -= 1;
+        if (state.keys['KeyS'] || state.keys['ArrowDown']) my += 1;
+        if (state.keys['KeyA'] || state.keys['ArrowLeft']) mx -= 1;
+        if (state.keys['KeyD'] || state.keys['ArrowRight']) mx += 1;
+
+        if (state.joystick.active && (Math.abs(state.joystick.dx) > 0.04 || Math.abs(state.joystick.dy) > 0.04)) {
+          p.target = null;
+          const mag = Math.min(1, Math.hypot(state.joystick.dx, state.joystick.dy));
+          const len = Math.hypot(state.joystick.dx, state.joystick.dy) || 1;
+          const nx = state.joystick.dx / len;
+          const ny = state.joystick.dy / len;
+          p.vx = nx * mag * rSkin.speed;
+          p.vy = ny * mag * rSkin.speed;
+          p.walk += dt * (6 + mag * 6);
+          if (Math.abs(nx) > 0.08) p.facing = nx >= 0 ? 1 : -1;
+          if (mag > 0.15) p.aimAngle = Math.atan2(ny, nx);
+        } else if (mx !== 0 || my !== 0) {
+          p.target = null;
+          const len = Math.hypot(mx, my);
+          p.vx = (mx / len) * rSkin.speed;
+          p.vy = (my / len) * rSkin.speed;
+          p.walk += dt * 11;
+          if (Math.abs(mx) > 0.05) p.facing = mx >= 0 ? 1 : -1;
+        } else if (p.target) {
+          const dx = p.target.x - p.x;
+          const dy = p.target.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 10) {
+            p.vx = (dx / dist) * rSkin.speed;
+            p.vy = (dy / dist) * rSkin.speed;
+            p.walk += dt * 11;
+            p.facing = dx >= 0 ? 1 : -1;
+            p.aimAngle = Math.atan2(dy, dx);
+          } else {
+            p.vx = 0;
+            p.vy = 0;
+            p.walk = 0;
+            p.target = null;
+          }
+        } else {
+          p.vx = 0;
+          p.vy = 0;
+          p.walk = 0;
+        }
+
+        const nextX = Math.max(64, Math.min(state.worldW - 64, p.x + p.vx * dt));
+        const nextY = Math.max(88, Math.min(state.worldH - 60, p.y + p.vy * dt));
+
+        let hitX = false;
+        let hitY = false;
+        for (const prop of state.props) {
+          if (prop.targetRoom) continue;
+          if (nextX > prop.x - 16 && nextX < prop.x + prop.w + 16 && p.y > prop.y - 10 && p.y < prop.y + prop.d + 10) hitX = true;
+          if (p.x > prop.x - 16 && p.x < prop.x + prop.w + 16 && nextY > prop.y - 10 && nextY < prop.y + prop.d + 10) hitY = true;
+        }
+        if (!hitX) p.x = nextX;
+        if (!hitY) p.y = nextY;
+
+        // If player ever overlaps a solid prop after teleport/room switch, push out safely
+        if (isInsideSolidProp(p.x, p.y, 16)) {
+          const pushed = resolveWalkablePosition(p.x, p.y, 18);
+          p.x = pushed.x;
+          p.y = pushed.y;
+        }
+
+        if (p.cooldown > 0) p.cooldown -= dt;
+        if (p.invuln > 0) p.invuln -= dt;
+
+        // Morty Companion
+        if (state.mortyEnabled) {
+          const m = state.morty;
+          const dx = (p.x - p.facing * 56) - m.x;
+          const dy = (p.y + 16) - m.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 34) {
+            const spd = Math.min(rSkin.speed * 0.96, dist * 3.6);
+            const candidateM = resolveWalkablePosition(
+              m.x + (dx / dist) * spd * dt,
+              m.y + (dy / dist) * spd * dt,
+              15
+            );
+            m.x = candidateM.x;
+            m.y = candidateM.y;
+            m.walk += dt * 10;
+            m.facing = dx >= 0 ? 1 : -1;
+          } else {
+            const safeM = resolveWalkablePosition(m.x, m.y, 15);
+            m.x = safeM.x;
+            m.y = safeM.y;
+            m.walk = 0;
+            m.facing = p.facing;
+          }
+        }
+
+        // Doors & Terminals
+        state.interactable = null;
+        for (const prop of state.props) {
+          if (prop.interact || prop.targetRoom) {
+            const cx = prop.x + prop.w / 2;
+            const cy = prop.y + prop.d / 2;
+            const dist = Math.hypot(p.x - cx, p.y - cy);
+            if (prop.targetRoom && dist < 52) {
+              loadWorldOrRoom(prop.targetRoom, false);
+              return;
+            }
+            if (dist < 125) {
+              state.interactable = prop;
+              break;
+            }
+          }
+        }
+        const prompt = document.getElementById('interactPrompt');
+        if (state.interactable) {
+          prompt.classList.remove('hidden');
+          document.getElementById('interactText').textContent = state.interactable.label;
+        } else {
+          prompt.classList.add('hidden');
+        }
+
+        // Portals
+        for (const pt of state.portals) {
+          if (pt.age > 0.55 && Math.hypot(p.x - pt.x, p.y - pt.y) < pt.radius * 0.72) {
+            loadWorldOrRoom(pt.targetId, true);
+            return;
+          }
+        }
+
+        // Bullets & Hostile Enemies
+        for (let i = state.bullets.length - 1; i >= 0; i--) {
+          const b = state.bullets[i];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.life -= dt;
+
+          if (b.fromPlayer) {
+            for (let j = state.enemies.length - 1; j >= 0; j--) {
+              const e = state.enemies[j];
+              if (Math.hypot(b.x - e.x, b.y - (e.y - 20)) < 26) {
+                e.hp -= b.dmg;
+                e.flash = 0.12;
+                b.life = 0;
+                spawnParticles(b.x, b.y, b.color, 6);
+                if (e.hp <= 0) {
+                  state.schmeckles += 35;
+                  updateHud();
+                  spawnParticles(e.x, e.y - 16, '#facc15', 14);
+                  state.enemies.splice(j, 1);
+                }
+                break;
+              }
+            }
+          } else if (Math.hypot(b.x - p.x, b.y - (p.y - 20)) < 22 && p.invuln <= 0) {
+            p.hp = Math.max(0, p.hp - 10);
+            p.invuln = 0.6;
+            b.life = 0;
+            updateHud();
+            if (p.hp <= 0) {
+              p.hp = p.maxHp;
+              toast('🧪 Возврат в мирный Гараж Рика!', '#00f0ff');
+              loadWorldOrRoom('garage', true);
+              updateHud();
+              return;
+            }
+          }
+          if (b.life <= 0) state.bullets.splice(i, 1);
+        }
+
+        for (const e of state.enemies) {
+          e.walk += dt * 7;
+          if (e.flash > 0) e.flash -= dt;
+          const dx = p.x - e.x;
+          const dy = p.y - e.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 150 && dist < 640) {
+            e.x += (dx / dist) * e.speed * dt;
+            e.y += (dy / dist) * e.speed * dt;
+          }
+          e.cooldown -= dt;
+          if (e.cooldown <= 0 && dist < 480) {
+            e.cooldown = 2.2;
+            const a = Math.atan2(dy, dx);
+            state.bullets.push({
+              x: e.x,
+              y: e.y - 20,
+              vx: Math.cos(a) * 300,
+              vy: Math.sin(a) * 300,
+              color: '#f43f5e',
+              fromPlayer: false,
+              life: 1.5
+            });
+          }
+        }
+
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) state.particles.splice(i, 1);
+        }
+
+        const camTargetX = p.x - viewSize.w / 2;
+        const camTargetY = p.y - viewSize.h / 2;
+        state.camera.x += (camTargetX - state.camera.x) * 0.15;
+        state.camera.y += (camTargetY - state.camera.y) * 0.15;
+      }
+
+      function renderWorld() {
+        if (!ctx) return;
+        const loc = state.currentLoc || HOUSE_ROOMS.garage;
+        ctx.fillStyle = '#090e1a';
+        ctx.fillRect(0, 0, viewSize.w, viewSize.h);
+
+        ctx.save();
+        ctx.translate(-state.camera.x, -state.camera.y);
+
+        // Floor
+        ctx.fillStyle = loc.floorColor || '#2a3344';
+        ctx.fillRect(0, 0, state.worldW, state.worldH);
+
+        // 2.5D Grid
+        ctx.strokeStyle = loc.gridColor || '#374359';
+        ctx.lineWidth = 2;
+        const step = 90;
+        for (let gx = 0; gx <= state.worldW; gx += step) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, state.worldH);
+          ctx.stroke();
+        }
+        for (let gy = 0; gy <= state.worldH; gy += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(state.worldW, gy);
+          ctx.stroke();
+        }
+
+        // Move marker
+        if (state.player.target) {
+          ctx.save();
+          ctx.translate(state.player.target.x, state.player.target.y);
+          ctx.scale(1, 0.55);
+          ctx.strokeStyle = '#00f0ff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 14, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const pt of state.portals) drawPortal25D(pt);
+
+        // Y-Sorted Draw List
+        const queue = [];
+        for (const prop of state.props) {
+          queue.push({ sortY: prop.y + prop.d, fn: () => drawProp25D(prop) });
+        }
+
+        for (const e of state.enemies) {
+          queue.push({
+            sortY: e.y,
+            fn: () => {
+              const bob = Math.abs(Math.sin(e.walk)) * 4;
+              ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.color;
+              ctx.strokeStyle = '#090d16';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.roundRect(e.x - 16, e.y - 44 - bob, 32, 38, 12);
+              ctx.fill();
+              ctx.stroke();
+
+              const hpRatio = Math.max(0, e.hp / e.maxHp);
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(e.x - 20, e.y - 55 - bob, 40, 5);
+              ctx.fillStyle = '#ef4444';
+              ctx.fillRect(e.x - 20, e.y - 55 - bob, 40 * hpRatio, 5);
+            }
+          });
+        }
+
+        if (state.mortyEnabled) {
+          const m = state.morty;
+          const mSkin = getMortySkin();
+          queue.push({
+            sortY: m.y,
+            fn: () => {
+              drawCharacter25D(ctx, m.x, m.y, 'morty', mSkin, {
+                facing: m.facing,
+                walk: m.walk,
+                showGun: false
+              });
+              ctx.font = 'bold 11px Rubik, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = m.speaking ? '#39ff14' : '#fde047';
+              ctx.fillText(m.speaking ? `🎙️ ${mSkin.name}` : mSkin.name, m.x, m.y - 64);
+            }
+          });
+        }
+
+        const p = state.player;
+        const rSkin = getRickSkin();
+        queue.push({
+          sortY: p.y,
+          fn: () => {
+            drawCharacter25D(ctx, p.x, p.y, 'rick', rSkin, {
+              facing: p.facing,
+              walk: p.walk,
+              aimAngle: p.aimAngle
+            });
+            ctx.font = 'bold 11px Rubik, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#39ff14';
+            ctx.fillText(rSkin.name, p.x, p.y - 72);
+          }
+        });
+
+        queue.sort((a, b) => a.sortY - b.sortY);
+        for (const item of queue) item.fn();
+
+        for (const b of state.bullets) {
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (const pt of state.particles) {
+          ctx.fillStyle = pt.color;
+          ctx.globalAlpha = Math.max(0, pt.life * 1.4);
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+      }
+
+      function mainLoop(now) {
+        try {
+          if (!canvas || !ctx || canvas.width === 0 || canvas.height === 0) {
+            viewSize = resizeCanvas();
+          }
+          const stamp = typeof now === 'number' && Number.isFinite(now) ? now : performance.now();
+          const rawDt = (stamp - state.lastFrame) / 1000;
+          state.lastFrame = stamp;
+          const dt = Math.min(0.05, Math.max(0.001, Number.isFinite(rawDt) ? rawDt : 0.016));
+          const instFps = Math.min(144, Math.round(1 / dt));
+          state.fpsSmooth = Math.round(state.fpsSmooth * 0.9 + instFps * 0.1);
+
+          updateWorld(dt);
+          renderWorld();
+          hideRuntimeRecovery();
+
+          const statusEl = document.getElementById('engineStatusText');
+          if (statusEl) {
+            statusEl.textContent = `${state.currentLoc.shortName} • ${state.fpsSmooth} FPS`;
+          }
+        } catch (err) {
+          showRuntimeRecovery(err && err.message ? err.message : 'ошибка кадра');
+          try {
+            viewSize = resizeCanvas();
+            renderWorld();
+          } catch (_) {}
+        }
+        requestAnimationFrame(mainLoop);
+      }
+
+      window.addEventListener('error', (ev) => {
+        showRuntimeRecovery(ev && ev.message ? ev.message : 'сбой скрипта');
+        try {
+          viewSize = resizeCanvas();
+          renderWorld();
+        } catch (_) {}
+      });
+
+      const recoverBtn = document.getElementById('btnRecoverScene');
+      if (recoverBtn) {
+        recoverBtn.addEventListener('click', () => {
+          viewSize = resizeCanvas();
+          loadWorldOrRoom(state.currentLoc ? state.currentLoc.id : 'garage', false);
+          updateHud();
+          renderWorld();
+          hideRuntimeRecovery();
+          toast('🔄 2.5D сцена восстановлена', '#39ff14');
+        });
+      }
+
+      // =========================================================================
+      // 9. WORLDS & CUSTOM WORLD GENERATOR MODAL
+      // =========================================================================
+      const portalModal = document.getElementById('portalModal');
+      function openPortalModal() {
+        portalModal.classList.remove('hidden');
+        portalModal.classList.add('flex');
+        renderWorldsList();
+      }
+      function closePortalModal() {
+        portalModal.classList.add('hidden');
+        portalModal.classList.remove('flex');
+      }
+
+      document.getElementById('btnOpenPortals').addEventListener('click', openPortalModal);
+      document.getElementById('closePortalModal').addEventListener('click', closePortalModal);
+
+      document.getElementById('btnGenPeaceful').addEventListener('click', () => {
+        state.genHostile = false;
+        document.getElementById('btnGenPeaceful').className = 'py-2 px-2.5 rounded-xl text-xs font-black border-2 border-[#39ff14] bg-emerald-950/80 text-[#39ff14]';
+        document.getElementById('btnGenHostile').className = 'py-2 px-2.5 rounded-xl text-xs font-black border-2 border-slate-700 bg-slate-900 text-slate-300 hover:border-rose-500';
+      });
+
+      document.getElementById('btnGenHostile').addEventListener('click', () => {
+        state.genHostile = true;
+        document.getElementById('btnGenHostile').className = 'py-2 px-2.5 rounded-xl text-xs font-black border-2 border-rose-500 bg-rose-950/80 text-rose-400';
+        document.getElementById('btnGenPeaceful').className = 'py-2 px-2.5 rounded-xl text-xs font-black border-2 border-slate-700 bg-slate-900 text-slate-300 hover:border-[#39ff14]';
+      });
+
+      document.getElementById('btnCreateCustomWorld').addEventListener('click', () => {
+        const rawName = (document.getElementById('genWorldName').value || '').trim();
+        const biomeKey = document.getElementById('genWorldBiome').value || 'neon';
+        const hostile = Boolean(state.genHostile);
+        const pal = BIOMES[biomeKey] || BIOMES.neon;
+        const code = `${['X', 'Z', 'K', 'V'][Math.floor(Math.random() * 4)]}-${Math.floor(100 + Math.random() * 899)}`;
+        const title = rawName || `Измерение ${code}`;
+
+        const created = {
+          id: 'custom_' + Date.now(),
+          hostile,
+          name: `${title} (${code})`,
+          shortName: title.slice(0, 20),
+          code: `${code} • ${hostile ? 'БОЙ' : 'МИР'}`,
+          desc: hostile ? 'Созданный враждебный мир с противниками.' : 'Созданный мирный мир без врагов.',
+          worldW: 1750,
+          worldH: 1250,
+          floorColor: pal.floor,
+          gridColor: pal.grid,
+          wallTop: pal.top,
+          wallSide: pal.side,
+          propStyle: pal.style,
+          enemyColor: pal.enemy,
+          enemyCount: hostile ? 5 : 0
+        };
+
+        state.customWorlds.unshift(created);
+        closePortalModal();
+        loadWorldOrRoom(created.id, true);
+        toast(`🌍 Мир «${created.shortName}» создан!`, hostile ? '#f87171' : '#39ff14');
+      });
+
+      function renderWorldsList() {
+        const grid = document.getElementById('worldsGrid');
+        grid.innerHTML = '';
+        const all = [...state.customWorlds, ...PRESET_WORLDS];
+        all.forEach(w => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-950/90 border border-slate-800 hover:border-[#39ff14] rounded-2xl p-3 flex flex-col justify-between gap-2';
+          card.innerHTML = `
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 text-cyan-300">${w.code || 'МИР'}</span>
+                <span class="text-[10px] font-black ${w.hostile ? 'text-rose-400' : 'text-emerald-400'}">${w.hostile ? '⚔️ Враждебный' : '🛡️ Мирный'}</span>
+              </div>
+              <div class="text-sm font-black text-white mt-1">${w.name}</div>
+              <p class="text-[11px] text-slate-400 mt-0.5">${w.desc || ''}</p>
+            </div>
+            <button type="button" class="w-full py-1.5 rounded-xl text-xs font-black bg-[#39ff14] text-slate-950 hover:brightness-110 transition">
+              Переместиться
+            </button>
+          `;
+          card.querySelector('button').addEventListener('click', () => {
+            closePortalModal();
+            loadWorldOrRoom(w.id, true);
+            toast(`🌀 Вы в локации: ${w.shortName}`, '#39ff14');
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      // =========================================================================
+      // 10. INSTANT VOICE TOGGLE WITH MORTY (SPEECH RECOGNITION + SPEECH SYNTHESIS)
+      // =========================================================================
+      const commsPanel = document.getElementById('mortyCommsPanel');
+      const transcriptBox = document.getElementById('mortyTranscriptBox');
+      const voiceStateText = document.getElementById('voiceStateText');
+      const voiceDot = document.getElementById('voiceStatusDot');
+
+      let voiceActive = false;
+      let speechRec = null;
+
+      function addChatLine(who, text, cls) {
+        if (!transcriptBox) return;
+        const row = document.createElement('div');
+        row.className = 'mb-1';
+        row.innerHTML = `<span class="${cls} font-bold">${who}:</span> <span>${text}</span>`;
+        transcriptBox.appendChild(row);
+        transcriptBox.scrollTop = transcriptBox.scrollHeight;
+      }
+
+      function speakReply(text) {
+        if (!text) return;
+        state.morty.speaking = true;
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utt = new SpeechSynthesisUtterance(text);
+            utt.lang = 'ru-RU';
+            utt.pitch = 1.25;
+            utt.rate = 1.05;
+            utt.onend = () => {
+              state.morty.speaking = false;
+            };
+            utt.onerror = () => {
+              state.morty.speaking = false;
+            };
+            window.speechSynthesis.speak(utt);
+          } catch (_) {
+            state.morty.speaking = false;
+          }
+        } else {
+          setTimeout(() => { state.morty.speaking = false; }, 1400);
+        }
+      }
+
+      function buildContextualMortyReply(userHeard) {
+        const rSkin = getRickSkin();
+        const mSkin = getMortySkin();
+        const locName = state.currentLoc.shortName;
+        const safeNote = state.currentLoc.hostile
+          ? 'Здесь опасно, держи бластер наготове!'
+          : 'Здесь тихо и спокойно, никто не нападает.';
+
+        if (!userHeard) {
+          return `Ох, божечки, ${rSkin.name}! Я ${mSkin.name}, мы сейчас в локации «${locName}». ${safeNote}`;
+        }
+        return `Ох, Рик, я услышал: «${userHeard}»! Мы в локации «${locName}», я рядом!`;
+      }
+
+      function setVoiceButtonState(enabled) {
+        voiceActive = enabled;
+        const icon = document.getElementById('btnVoiceIcon');
+        const label = document.getElementById('btnVoiceLabel');
+        const panelBtn = document.getElementById('btnPanelVoiceToggle');
+        if (enabled) {
+          icon.textContent = '🟢';
+          label.textContent = 'Голос ВКЛ';
+          panelBtn.textContent = '⏹️ Выключить голос';
+          voiceStateText.textContent = 'Микрофон включён — говорите!';
+          voiceDot.className = 'w-2.5 h-2.5 rounded-full bg-[#39ff14] animate-ping';
+        } else {
+          icon.textContent = '🎙️';
+          label.textContent = 'Включить голос';
+          panelBtn.textContent = '🎙️ Включить голос';
+          voiceStateText.textContent = 'Голос выключен';
+          voiceDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+        }
+      }
+
+      function toggleMortyVoice() {
+        commsPanel.classList.remove('hidden');
+        commsPanel.classList.add('flex');
+
+        if (voiceActive) {
+          if (speechRec) {
+            try { speechRec.stop(); } catch (_) {}
+            speechRec = null;
+          }
+          setVoiceButtonState(false);
+          toast('🎙️ Голос с Морти выключен', '#94a3b8');
+          return;
+        }
+
+        setVoiceButtonState(true);
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (SR) {
+          try {
+            const rec = new SR();
+            rec.lang = 'ru-RU';
+            rec.interimResults = false;
+            rec.continuous = true;
+            rec.onresult = (ev) => {
+              const last = ev.results[ev.results.length - 1];
+              const phrase = last && last[0] ? last[0].transcript.trim() : '';
+              if (!phrase) return;
+              addChatLine('Вы', phrase, 'text-[#00f0ff]');
+              const reply = buildContextualMortyReply(phrase);
+              addChatLine('Морти', reply, 'text-amber-300');
+              speakReply(reply);
+            };
+            rec.onerror = () => {
+              voiceStateText.textContent = 'Говорите или нажмите «Сказать»';
+            };
+            rec.start();
+            speechRec = rec;
+          } catch (_) {
+            voiceStateText.textContent = 'Говорите или нажмите «Сказать»';
+          }
+        } else {
+          voiceStateText.textContent = 'Распознавание недоступно — нажмите «Сказать»';
+        }
+
+        const greeting = buildContextualMortyReply('');
+        addChatLine('Морти', greeting, 'text-amber-300');
+        speakReply(greeting);
+        toast('🎙️ Голос с Морти включён!', '#39ff14');
+      }
+
+      document.getElementById('btnVoiceMorty').addEventListener('click', toggleMortyVoice);
+      document.getElementById('btnPanelVoiceToggle').addEventListener('click', toggleMortyVoice);
+      document.getElementById('btnCloseComms').addEventListener('click', () => {
+        commsPanel.classList.add('hidden');
+        commsPanel.classList.remove('flex');
+      });
+      document.getElementById('btnMortySpeakNow').addEventListener('click', () => {
+        const line = buildContextualMortyReply('привет Морти');
+        addChatLine('Морти', line, 'text-amber-300');
+        speakReply(line);
+      });
+
+      // =========================================================================
+      // 11. WALKING JOYSTICK, KEYBOARD & CLICK/TAP CONTROLS
+      // =========================================================================
+      const jBase = document.getElementById('joystickBase');
+      const jKnob = document.getElementById('joystickKnob');
+
+      function moveJoystick(cx, cy) {
+        const rect = jBase.getBoundingClientRect();
+        const midX = rect.left + rect.width / 2;
+        const midY = rect.top + rect.height / 2;
+        let dx = cx - midX;
+        let dy = cy - midY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > state.joystick.maxR) {
+          dx = (dx / dist) * state.joystick.maxR;
+          dy = (dy / dist) * state.joystick.maxR;
+        }
+        jKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        state.joystick.dx = dx / state.joystick.maxR;
+        state.joystick.dy = dy / state.joystick.maxR;
+      }
+
+      function stopJoystick() {
+        state.joystick.active = false;
+        state.joystick.pointerId = null;
+        state.joystick.dx = 0;
+        state.joystick.dy = 0;
+        jKnob.style.transform = 'translate(-50%, -50%)';
+      }
+
+      jBase.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        jBase.setPointerCapture(e.pointerId);
+        state.joystick.active = true;
+        state.joystick.pointerId = e.pointerId;
+        moveJoystick(e.clientX, e.clientY);
+      });
+
+      jBase.addEventListener('pointermove', (e) => {
+        if (!state.joystick.active || state.joystick.pointerId !== e.pointerId) return;
+        e.stopPropagation();
+        moveJoystick(e.clientX, e.clientY);
+      });
+
+      jBase.addEventListener('pointerup', (e) => {
+        if (state.joystick.pointerId === e.pointerId) {
+          e.stopPropagation();
+          stopJoystick();
+        }
+      });
+
+      jBase.addEventListener('pointercancel', (e) => {
+        if (state.joystick.pointerId === e.pointerId) {
+          stopJoystick();
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+        state.keys[e.code] = true;
+        if (e.code === 'Space') fireBlaster();
+        if (e.code === 'KeyQ') openGreenPortal();
+        if (e.code === 'KeyE' && state.interactable) {
+          if (state.interactable.interact === 'wardrobe') openWardrobeModal();
+          if (state.interactable.interact === 'portals') openPortalModal();
+          if (state.interactable.targetRoom) loadWorldOrRoom(state.interactable.targetRoom, false);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        state.keys[e.code] = false;
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        const wx = e.clientX + state.camera.x;
+        const wy = e.clientY + state.camera.y;
+        state.player.aimAngle = Math.atan2(wy - (state.player.y - 20), wx - state.player.x);
+        if (!state.player.target) {
+          state.player.facing = Math.cos(state.player.aimAngle) >= 0 ? 1 : -1;
+        }
+      });
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        const wx = e.clientX + state.camera.x;
+        const wy = e.clientY + state.camera.y;
+        state.player.target = {
+          x: Math.max(70, Math.min(state.worldW - 70, wx)),
+          y: Math.max(95, Math.min(state.worldH - 65, wy))
+        };
+      });
+
+      canvas.addEventListener('touchstart', (e) => {
+        const t = e.changedTouches[0];
+        if (!t || (t.target && t.target.closest('#joystickBase'))) return;
+        const wx = t.clientX + state.camera.x;
+        const wy = t.clientY + state.camera.y;
+        state.player.target = {
+          x: Math.max(70, Math.min(state.worldW - 70, wx)),
+          y: Math.max(95, Math.min(state.worldH - 65, wy))
+        };
+      }, { passive: true });
+
+      document.getElementById('btnShootPortal').addEventListener('click', () => openGreenPortal());
+      document.getElementById('btnFireBlaster').addEventListener('click', () => fireBlaster());
+      document.getElementById('btnInteract').addEventListener('click', () => {
+        if (!state.interactable) return;
+        if (state.interactable.interact === 'wardrobe') openWardrobeModal();
+        if (state.interactable.interact === 'portals') openPortalModal();
+        if (state.interactable.targetRoom) loadWorldOrRoom(state.interactable.targetRoom, false);
+      });
+
+      // =========================================================================
+      // 12. IMMEDIATE INITIAL RENDER ON LOAD
+      // =========================================================================
+      try {
+        viewSize = resizeCanvas();
+        loadWorldOrRoom('garage', false);
+        updateHud();
+        renderWorld();
+      } catch (initErr) {
+        showRuntimeRecovery(initErr && initErr.message ? initErr.message : 'ошибка запуска');
+      }
+      requestAnimationFrame(mainLoop);
+    })();
+  </script>
+</body>
+</html>
